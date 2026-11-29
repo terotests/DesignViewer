@@ -669,6 +669,7 @@ class FigTest {
         this.testVariationCompacts()
         this.testExtract()
         this.testKiwiJson()
+        this.testKiwiStringUtf8()
         this.testBuildNew()
         print ""
         print ("passed = " + (to_string passed) + "  failed = " + (to_string failed))
@@ -2281,6 +2282,24 @@ class FigTest {
         this.eqInt("without the removed layer" (array_length (w3.subtree("9001:1"))) 3)
         def ctf:KiwiValue ((unwrap (w3.node("9001:1"))).child("transform"))
         this.check("moved with the original, then by dx" (FigTest.near((ctf.childDouble("m02" 0.0)) 60.0)))
+    }
+
+    ; Names are written as UTF-8 on every target. On Go `charAt` is a byte,
+    ; and walking it wrote each byte of "–" as a character of its own: a file
+    ; made by the Sliqtly server came back as "Toon Shader â\u0080\u0093".
+    fn testKiwiStringUtf8:void () {
+        print "--- kiwi: strings are UTF-8 ---"
+        def w (new KiwiBuffer())
+        w.writeString("a – ä 😀")
+        def b:buffer (w.toBuffer())
+        this.eqInt("bytes, with the closing zero" (buffer_length b) 14)
+        this.eqInt("en dash lead byte" (buffer_get b 2) 226)
+        this.eqInt("en dash 2nd" (buffer_get b 3) 128)
+        this.eqInt("en dash 3rd" (buffer_get b 4) 147)
+        this.eqInt("emoji lead byte" (buffer_get b 9) 240)
+        def r (new KiwiBuffer())
+        r.init(b)
+        this.eqStr("reads back" (r.readString()) "a – ä 😀")
     }
 
     fn testKiwiJson:void () {

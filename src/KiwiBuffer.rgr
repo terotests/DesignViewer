@@ -319,17 +319,15 @@ class KiwiBuffer {
     }
 
     fn writeString:void (s:string) {
-        def n:int (strlen s)
+        ; Walk CODE POINTS, not `charAt`: `charAt` is the target's own unit,
+        ; a UTF-8 byte on Go, and encoding each byte of "–" (E2 80 93) as if
+        ; it were a character wrote "â\u0080\u0093" into every name a Go
+        ; build (the Sliqtly server) saved.
+        def cps:[int] (to_chars s)
+        def n:int (array_length cps)
         def i:int 0
         while (i < n) {
-            def cp:int (charAt s i)
-            if ((cp >= 55296) && (cp <= 56319) && ((i + 1) < n)) {
-                def lo:int (charAt s (i + 1))
-                if ((lo >= 56320) && (lo <= 57343)) {
-                    cp = (((cp - 55296) * 1024) + (lo - 56320) + 65536)
-                    i = (i + 1)
-                }
-            }
+            def cp:int (itemAt cps i)
             if (cp == 0) {
                 this.writeByte(63)
             } {

@@ -84,6 +84,23 @@ jobs:
         working-directory: ranger
         run: bash scripts/rgr-suite.sh ./gallery/figma/tests/FigTest.rgr ./gallery/figma/bin FigTest.js
 
+      # The Sliqtly server runs this code compiled to Go, where a string
+      # index is a UTF-8 byte rather than a UTF-16 unit, so the same suite
+      # runs there too.
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Test (Go)
+        working-directory: ranger
+        run: |
+          node dist/rgrc.js -l=go ./gallery/figma/tests/FigTest.rgr -d=/tmp/figtest-go -o=figtest.go -nodecli | tee /tmp/figtest-go.log
+          ! grep -q "Compilation FAILED" /tmp/figtest-go.log
+          (cd /tmp/figtest-go && (test -f go.mod || go mod init figtest) && go build -o ft .)
+          /tmp/figtest-go/ft | tee /tmp/figtest-go.out
+          ! grep -q "SOME FAILED" /tmp/figtest-go.out
+
       - name: Build the viewer
         working-directory: ranger
         run: bash gallery/figma/web/standalone/build.sh --out "$GITHUB_WORKSPACE/_site"
